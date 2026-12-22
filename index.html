@@ -2426,6 +2426,30 @@ function addBackgroundFromFile(input, type) {
     input.value = '';
 }
 
+// ===== فهرست همکاران: از همان سیستم «فرم اطلاعات پرسنلی» مدرسه خوانده می‌شود =====
+const PERSONNEL_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbyABIWKKO3o9EQIcijqzvAnLXlD9zL9t31qGOTigSDWQKJ_CYdTYx-WGrEgWHDwAqWBWw/exec';
+
+async function loadStaffFromPersonnel() {
+    try {
+        const resp = await fetch(PERSONNEL_WEBAPP_URL + '?action=getAll&t=' + Date.now(), { redirect: 'follow' });
+        const text = await resp.text();
+        const clean = text.replace(/^[^\[{]*/, '').replace(/\);?\s*$/, '');
+        const json = JSON.parse(clean);
+        const rows = Array.isArray(json) ? json : (json && Array.isArray(json.data) ? json.data : []);
+        const list = rows.map(r => ({
+            name: ((r.firstName || '') + ' ' + (r.lastName || '')).trim(),
+            code: String(r.personnelCode || '').trim()
+        })).filter(p => p.name);
+        if (list.length) {
+            staff = list;
+            refreshStaffList();
+        }
+    } catch (e) {
+        console.error('خواندن همکاران از سیستم پرسنلی ناموفق بود:', e);
+    }
+}
+loadStaffFromPersonnel();
+
 setDefaultDate();
 renderBgGallery('appreciation');
 renderBgGallery('certificate');
