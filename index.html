@@ -1351,21 +1351,6 @@ button {
     </div>
 </div>
 
-<div id="archiveSection" style="max-width:1100px;margin:30px auto;background:#fff;border-radius:16px;padding:20px;box-shadow:0 8px 24px rgba(0,0,0,.08);">
-    <h3 style="margin:0 0 6px;color:#1e3a8a;">📚 بایگانی تقدیرنامه‌ها</h3>
-    <div style="font-size:13px;color:#555;margin-bottom:12px;line-height:1.8">تقدیرنامه‌های ساخته‌شده یا آماده‌ی ادارات را اینجا ذخیره کنید تا گم نشوند.</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
-        <button onclick="archiveGenerated()" style="background:linear-gradient(135deg,#11998e,#38ef7d);color:#fff;border:none;padding:10px 16px;border-radius:10px;font-weight:700;cursor:pointer;">💾 ذخیره سندهای ساخته‌شده در بایگانی</button>
-        <label style="background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;padding:10px 16px;border-radius:10px;font-weight:700;cursor:pointer;">📤 آپلود تقدیرنامه‌ی آماده
-            <input type="file" accept="image/*" multiple style="display:none" onchange="uploadReadyFiles(this)">
-        </label>
-        <button onclick="loadArchive()" style="background:#475569;color:#fff;border:none;padding:10px 16px;border-radius:10px;font-weight:700;cursor:pointer;">🔄 نمایش بایگانی</button>
-        <button onclick="assignSelectedArchive()" style="background:linear-gradient(135deg,#f093fb,#f5576c);color:#fff;border:none;padding:10px 16px;border-radius:10px;font-weight:700;cursor:pointer;">🔗 اختصاص فایل‌های انتخاب‌شده به همکاران تیک‌خورده</button>
-    </div>
-    <div id="archiveGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;"></div>
-    <div id="archiveMsg" style="font-size:13px;color:#555;margin-top:8px;"></div>
-</div>
-
 <div id="loading" class="loading" style="display: none;">
     <div class="loading-spinner"></div>
     <div>در حال آماده‌سازی تصاویر...</div>
@@ -2085,7 +2070,7 @@ async function saveAwardsForSelected() {
                     method: 'POST',
                     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                     body: JSON.stringify({
-                        action: 'addAwardImage', nationalId: st.nationalId, awardId: awardId,
+                        action: 'addAwardImage', nationalId: String(st.nationalId || '').replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 0x06F0)).replace(/\D/g, ''), awardId: awardId,
                         image: b64, title: title, subject: subject, year: year, text: text
                     })
                 });
@@ -2104,149 +2089,6 @@ async function saveAwardsForSelected() {
     alert('✅ ثبت شد برای: ' + (done.length ? done.join('، ') : '—') +
           (fail.length ? ('\n\n❌ ثبت نشد: ' + fail.join('، ')) : ''));
 }
-
-
-// ===== بایگانی تقدیرنامه‌ها (بدون کد ملی؛ در شیت پرسنل با کد ARCHIVE ثبت می‌شود) =====
-function archiveFileToDrive(b64, meta){
-    const awardId = 'A' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    return fetch(PERSONNEL_WEBAPP_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({
-            action: 'addAwardImage', archive: '1', nationalId: 'ARCHIVE', awardId: awardId,
-            image: b64, title: meta.title || '', subject: meta.subject || '', year: meta.year || '', text: meta.text || ''
-        })
-    }).then(r => r.text()).then(t => {
-        let j; try { j = JSON.parse(t); } catch (e) { j = { status: 'raw', message: t.slice(0, 160) }; }
-        if (j.status !== 'success') throw new Error(j.message || 'خطا');
-        return j;
-    });
-}
-function toSmallJpegB64(canvas){
-    const w = Math.min(900, canvas.width);
-    const c = document.createElement('canvas');
-    c.width = w; c.height = Math.round(canvas.height * w / canvas.width);
-    c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height);
-    return c.toDataURL('image/jpeg', 0.75).split(',')[1];
-}
-function setArchiveMsg(t){ document.getElementById('archiveMsg').textContent = t; }
-
-async function archiveGenerated(){
-    const pages = document.querySelectorAll('.print-page');
-    if (!pages.length) { alert('ابتدا اسناد را ایجاد کنید.'); return; }
-    const isApp = document.getElementById('docTypeAppreciation') ? document.getElementById('docTypeAppreciation').checked : true;
-    const meta = {
-        title: isApp ? 'تقدیرنامه' : 'گواهی فعالیت حرفه‌ای',
-        year: document.getElementById('year') ? document.getElementById('year').value : '',
-        text: isApp && document.getElementById('appreciationText') ? document.getElementById('appreciationText').value : '',
-        subject: document.getElementById('customSubject') ? document.getElementById('customSubject').value : ''
-    };
-    const loading = document.getElementById('loading'); if (loading) loading.style.display = 'flex';
-    let ok = 0, fail = 0;
-    try {
-        for (const pg of pages) {
-            try {
-                const canvas = await html2canvas(pg, { scale: 1, backgroundColor: '#ffffff', logging: false, useCORS: true });
-                await archiveFileToDrive(toSmallJpegB64(canvas), meta);
-                ok++;
-            } catch (e) { fail++; }
-        }
-    } finally { if (loading) loading.style.display = 'none'; }
-    alert('✅ ذخیره شد: ' + ok + (fail ? ('\n❌ ذخیره نشد: ' + fail) : ''));
-    loadArchive();
-}
-
-function uploadReadyFiles(input){
-    const files = Array.from(input.files || []);
-    input.value = '';
-    if (!files.length) return;
-    (async () => {
-        let ok = 0, fail = 0;
-        setArchiveMsg('⏳ در حال ذخیره ' + files.length + ' فایل...');
-        for (const f of files) {
-            try {
-                const dataUrl = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); });
-                const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = dataUrl; });
-                const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
-                c.getContext('2d').drawImage(img, 0, 0);
-                await archiveFileToDrive(toSmallJpegB64(c), { title: f.name.replace(/\.[^.]+$/, ''), year: '', text: '', subject: '' });
-                ok++;
-            } catch (e) { fail++; }
-        }
-        setArchiveMsg('✅ ' + ok + ' فایل ذخیره شد' + (fail ? (' — ❌ ' + fail + ' فایل ذخیره نشد') : ''));
-        loadArchive();
-    })();
-}
-
-async function loadArchive(){
-    const grid = document.getElementById('archiveGrid');
-    grid.innerHTML = '<div style="color:#777">در حال دریافت...</div>';
-    try {
-        const r = await fetch(PERSONNEL_WEBAPP_URL + '?action=getArchive&t=' + Date.now());
-        const j = JSON.parse(await r.text());
-        const list = j.data || [];
-        if (!list.length) { grid.innerHTML = '<div style="color:#777">بایگانی خالی است</div>'; return; }
-        grid.innerHTML = list.map(a =>
-            '<div style="border:2px solid #e5e7eb;border-radius:12px;padding:8px;background:#fafafa;">' +
-            '<img src="' + a.imageUrl + '" style="width:100%;border-radius:8px;border:1px solid #e5e7eb;" alt="">' +
-            '<div style="font-size:13px;font-weight:700;margin-top:6px;">' + escArch(a.title || 'تقدیرنامه') + '</div>' +
-            '<div style="font-size:11px;color:#666;">' + escArch(a.subject || '') + (a.year ? (' — ' + escArch(a.year)) : '') + '</div>' +
-            '<div style="font-size:10px;color:#999;margin-top:2px;">' + escArch(a.time || '') + '</div>' +
-            '<a href="https://drive.google.com/uc?export=download&id=' + encodeURIComponent(a.fileId) + '" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px;background:#10b981;color:#fff;padding:6px 10px;border-radius:8px;text-decoration:none;font-size:12px;font-weight:700;">⬇️ دانلود</a>' +
-            '<label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:12px;font-weight:700;cursor:pointer;"><input type="checkbox" class="arch-cb" value="' + escArch(a.awardId) + '"> انتخاب برای اختصاص</label>' +
-            '</div>'
-        ).join('');
-        setArchiveMsg('تعداد: ' + list.length);
-    } catch (e) {
-        grid.innerHTML = '<div style="color:#b91c1c">خطا در دریافت بایگانی</div>';
-    }
-}
-// کد ملی همکاران را از فرم پرسنلی می‌گیریم (با کد پرسنلی تطبیق داده می‌شود)
-async function ensureNationalIds(){
-    if (staff.every(p => p.nationalId)) return;
-    try {
-        const r = await fetch(PERSONNEL_WEBAPP_URL + '?action=getAll&t=' + Date.now());
-        const j = JSON.parse((await r.text()).replace(/^[^\[{]*/, '').replace(/\);?\s*$/, ''));
-        const rows = Array.isArray(j) ? j : (j.data || []);
-        const byCode = {};
-        rows.forEach(x => { byCode[String(x.personnelCode || '').trim()] = String(x.nationalId || '').trim(); });
-        staff.forEach(p => { if (!p.nationalId) p.nationalId = byCode[String(p.code || '').trim()] || ''; });
-    } catch (e) {}
-}
-
-// اختصاص فایل‌های بایگانی‌تیک‌خورده به همکاران تیک‌خورده (در بالای صفحه)
-async function assignSelectedArchive(){
-    const archIds = Array.from(document.querySelectorAll('.arch-cb:checked')).map(c => c.value);
-    const staffIdx = Array.from(document.querySelectorAll('#staffList input[type="checkbox"]:checked')).map(c => parseInt(c.value, 10));
-    if (!archIds.length) { alert('ابتدا فایل(های) بایگانی را تیک بزنید.'); return; }
-    if (!staffIdx.length) { alert('ابتدا همکار(ان) را در بالای صفحه تیک بزنید.'); return; }
-    const loading = document.getElementById('loading'); if (loading) loading.style.display = 'flex';
-    const ok = [], fail = [];
-    try {
-        await ensureNationalIds();
-        for (const i of staffIdx) {
-            const p = staff[i];
-            if (!p || !p.nationalId) { fail.push((p ? p.name : '?') + ' (کد ملی ندارد)'); continue; }
-            for (const aid of archIds) {
-                try {
-                    const r = await fetch(PERSONNEL_WEBAPP_URL, {
-                        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                        body: JSON.stringify({ action: 'assignAward', awardId: aid, nationalId: p.nationalId })
-                    });
-                    const j = JSON.parse(await r.text());
-                    if (j.status !== 'success') throw new Error(j.message || 'خطا');
-                    ok.push(p.name);
-                } catch (e) { fail.push(p.name + ' (' + e.message + ')'); }
-            }
-        }
-    } finally { if (loading) loading.style.display = 'none'; }
-    alert('✅ اختصاص داده شد برای: ' + (ok.length ? [...new Set(ok)].join('، ') : '—') +
-          (fail.length ? ('\n\n❌ انجام نشد: ' + fail.join('، ')) : ''));
-    loadArchive();
-}
-
-function escArch(t){ return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-document.addEventListener('DOMContentLoaded', () => { try { loadArchive(); } catch (e) {} });
 
 function generate() {
     let year = document.getElementById("year").value;
@@ -2660,7 +2502,7 @@ async function loadStaffFromPersonnel() {
         const list = rows.map(r => ({
             name: ((r.firstName || '') + ' ' + (r.lastName || '')).trim(),
             code: String(r.personnelCode || '').trim(),
-            nationalId: String(r.nationalId || '').trim()
+            nationalId: String(r.nationalId || '').replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 0x06F0)).replace(/\D/g, '')
         })).filter(p => p.name);
         if (list.length) {
             staff = list;
