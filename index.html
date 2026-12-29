@@ -1037,6 +1037,28 @@ button {
             </div>
         </div>
         
+        <div class="form-group" style="margin-top:10px;">
+            <label><input type="radio" name="docType" id="docTypeAblagh" value="ablagh" onchange="toggleDocType()"> ابلاغ</label>
+        </div>
+
+        <!-- بخش ابلاغ -->
+        <div id="ablaghSection" style="display:none; margin-top:15px;">
+            <div class="form-group">
+                <label>💼 سمت / مسئولیت</label>
+                <input type="text" id="ablaghRole" list="ablaghRoles" placeholder="انتخاب کنید یا بنویسید..." style="direction:rtl;">
+                <datalist id="ablaghRoles">
+                    <option value="معاون آموزشی"></option><option value="معاون اجرایی"></option><option value="معاون پرورشی"></option>
+                    <option value="آموزگار پایه اول"></option><option value="آموزگار پایه دوم"></option><option value="آموزگار پایه سوم"></option>
+                    <option value="آموزگار پایه چهارم"></option><option value="آموزگار پایه پنجم"></option><option value="آموزگار پایه ششم"></option>
+                    <option value="مربی ورزش"></option><option value="دبیر شورای معلمان"></option><option value="رابط بهداشت"></option>
+                </datalist>
+            </div>
+            <div class="form-group" style="margin-top:12px;">
+                <label>📝 متن ابلاغ (اگر خالی بماند، متن پیش‌فرض می‌آید)</label>
+                <textarea id="ablaghText" rows="5" placeholder="می‌توانید از {نام}، {سمت}، {کد}، {سال} و {تاریخ} استفاده کنید" style="text-align:right; direction:rtl;"></textarea>
+            </div>
+        </div>
+
         <!-- بخش بک‌گراند تقدیرنامه -->
         <div id="appreciationBgSection" style="display: none; margin-top: 15px;">
             <div class="form-group">
@@ -1285,7 +1307,7 @@ button {
 
     <div class="button-group">
         <button class="btn-generate" onclick="generate()">✨ ایجاد اسناد</button>
-        <button class="btn-generate" style="background:linear-gradient(135deg,#11998e,#38ef7d);" onclick="saveAwardsForSelected()">💾 ثبت برای همکار</button>
+        <button class="btn-generate" style="background:linear-gradient(135deg,#11998e,#38ef7d);" onclick="saveAwardsForSelected()">📤 ارسال مستقیم به همکار</button>
         <button class="btn-print" onclick="window.print()">🖨️ چاپ</button>
         <button style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color:white;" onclick="copyCertificates()">
             📋 کپی
@@ -1359,8 +1381,6 @@ button {
         <label style="background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;padding:10px 16px;border-radius:10px;font-weight:700;cursor:pointer;">📤 آپلود تقدیرنامه‌ی آماده
             <input type="file" accept="image/*" multiple style="display:none" onchange="uploadReadyFiles(this)">
         </label>
-        <button onclick="loadArchive()" style="background:#475569;color:#fff;border:none;padding:10px 16px;border-radius:10px;font-weight:700;cursor:pointer;">🔄 نمایش بایگانی</button>
-        <button onclick="restoreHiddenArch()" style="background:#0ea5e9;color:#fff;border:none;padding:10px 16px;border-radius:10px;font-weight:700;cursor:pointer;">♻️ بازگردانی موارد حذف‌شده</button>
         <button onclick="clearArchiveView()" style="background:#e5e7eb;color:#111;border:none;padding:10px 16px;border-radius:10px;font-weight:700;cursor:pointer;">🧹 پاک کردن نمایش</button>
         <button onclick="assignSelectedArchive()" style="background:linear-gradient(135deg,#f093fb,#f5576c);color:#fff;border:none;padding:10px 16px;border-radius:10px;font-weight:700;cursor:pointer;">🔗 اختصاص فایل‌های انتخاب‌شده به همکاران تیک‌خورده</button>
     </div>
@@ -1582,25 +1602,29 @@ function updateAcademicYear() {
 }
 
 function toggleDocType() {
-    const isAppreciation = document.getElementById('docTypeAppreciation').checked;
-    const appreciationSection = document.getElementById('appreciationTextSection');
-    const appreciationBgSection = document.getElementById('appreciationBgSection');
-    const certificateExtraSection = document.getElementById('certificateExtraTextSection');
-    const activitySection = document.getElementById('titleSelect').closest('.form-section');
-    
-    if (isAppreciation) {
-        appreciationSection.style.display = 'block';
-        appreciationBgSection.style.display = 'block';
-        certificateExtraSection.style.display = 'none';
-        activitySection.style.display = 'none';
-        document.getElementById('certificateBgSection').style.display = 'none';
-    } else {
-        appreciationSection.style.display = 'none';
-        appreciationBgSection.style.display = 'none';
-        certificateExtraSection.style.display = 'block';
-        activitySection.style.display = 'block';
-        document.getElementById('certificateBgSection').style.display = 'block';
+    const isApp = document.getElementById('docTypeAppreciation').checked;
+    const isAblagh = document.getElementById('docTypeAblagh').checked;
+    const isCert = !isApp && !isAblagh;
+    const show = (id, on) => document.getElementById(id).style.display = on ? 'block' : 'none';
+    show('appreciationTextSection', isApp);
+    show('appreciationBgSection', isApp);
+    show('ablaghSection', isAblagh);
+    show('certificateExtraTextSection', isCert);
+    show('certificateBgSection', !isApp); // ابلاغ از بک‌گراند گواهی استفاده می‌کند
+    const activity = document.getElementById('titleSelect').closest('.collapsible-content');
+    if (activity) {
+        activity.style.display = isCert ? '' : 'none';
+        activity.previousElementSibling.style.display = isCert ? '' : 'none';
     }
+}
+
+function getDocMeta() {
+    const val = id => document.getElementById(id).value.trim();
+    if (document.getElementById('docTypeAblagh').checked)
+        return { title: 'ابلاغ', subject: val('ablaghRole'), text: val('ablaghText') };
+    if (document.getElementById('docTypeAppreciation').checked)
+        return { title: 'تقدیرنامه', subject: val('customSubject'), text: val('appreciationText') };
+    return { title: 'گواهی فعالیت حرفه‌ای', subject: val('customSubject'), text: '' };
 }
 
 // لیست موضوعات
@@ -2047,33 +2071,21 @@ function fallbackShare(app, text, file) {
 
 // ===== ثبت تقدیرنامه برای همکاران انتخاب‌شده (در شیت، به‌صورت تکه‌های متنی) =====
 async function saveAwardsForSelected() {
-    // همکاران انتخاب‌شده همان کسانی هستند که در بخش «ارسال» تیک خورده‌اند
-    const selectedForShare = [];
-    document.querySelectorAll('#shareList input[type="checkbox"]:checked').forEach(cb => {
-        const person = staff[cb.value];
-        if (person) selectedForShare.push({ index: cb.value, name: person.name });
-    });
-    if (!selectedForShare.length) {
-        alert('ابتدا در بخش «ارسال»، همکاران را تیک بزنید.'); return;
-    }
-    const certs = document.querySelectorAll('.print-page');
-    if (!certs.length) { alert('ابتدا اسناد را ایجاد کنید.'); return; }
+    // هر سند مستقیم برای همان همکاری ارسال می‌شود که در بالای صفحه برایش ساخته شده
+    const certs = Array.from(document.querySelectorAll('.print-page[data-staff]'));
+    if (!certs.length) { alert('ابتدا همکار را تیک بزنید و «ایجاد اسناد» را بزنید.'); return; }
 
-    const isApp = document.getElementById('docTypeAppreciation').checked;
-    const title = isApp ? 'تقدیرنامه' : 'گواهی فعالیت حرفه‌ای';
+    const { title, subject, text } = getDocMeta();
     const year = document.getElementById('year').value;
-    const text = isApp ? document.getElementById('appreciationText').value : '';
-    const subject = document.getElementById('customSubject') ? document.getElementById('customSubject').value : '';
 
     const loading = document.getElementById('loading');
     if (loading) loading.style.display = 'flex';
     const done = [], fail = [];
     try {
-        for (const person of selectedForShare) {
-            const st = staff[person.index];
+        await ensureNationalIds();
+        for (const cert of certs) {
+            const st = staff[cert.dataset.staff];
             if (!st) continue;
-            const cert = Array.from(certs).find(c => c.innerHTML.includes(st.name));
-            if (!cert) { fail.push(st.name + ' (سند پیدا نشد)'); continue; }
             if (!st.nationalId) { fail.push(st.name + ' (کد ملی ندارد)'); continue; }
             try {
                 const canvas = await html2canvas(cert, { scale: 1, backgroundColor: '#ffffff', logging: false, useCORS: true });
@@ -2103,8 +2115,8 @@ async function saveAwardsForSelected() {
     } finally {
         if (loading) loading.style.display = 'none';
     }
-    alert('✅ ثبت شد برای: ' + (done.length ? done.join('، ') : '—') +
-          (fail.length ? ('\n\n❌ ثبت نشد: ' + fail.join('، ')) : ''));
+    alert('✅ ارسال شد برای: ' + (done.length ? done.join('، ') : '—') +
+          (fail.length ? ('\n\n❌ ارسال نشد: ' + fail.join('، ')) : ''));
 }
 
 
@@ -2136,13 +2148,7 @@ function setArchiveMsg(t){ document.getElementById('archiveMsg').textContent = t
 async function archiveGenerated(){
     const pages = document.querySelectorAll('.print-page');
     if (!pages.length) { alert('ابتدا اسناد را ایجاد کنید.'); return; }
-    const isApp = document.getElementById('docTypeAppreciation') ? document.getElementById('docTypeAppreciation').checked : true;
-    const meta = {
-        title: isApp ? 'تقدیرنامه' : 'گواهی فعالیت حرفه‌ای',
-        year: document.getElementById('year') ? document.getElementById('year').value : '',
-        text: isApp && document.getElementById('appreciationText') ? document.getElementById('appreciationText').value : '',
-        subject: document.getElementById('customSubject') ? document.getElementById('customSubject').value : ''
-    };
+    const meta = { ...getDocMeta(), year: document.getElementById('year').value };
     const loading = document.getElementById('loading'); if (loading) loading.style.display = 'flex';
     let ok = 0, fail = 0;
     try {
@@ -2155,7 +2161,7 @@ async function archiveGenerated(){
         }
     } finally { if (loading) loading.style.display = 'none'; }
     alert('✅ ذخیره شد: ' + ok + (fail ? ('\n❌ ذخیره نشد: ' + fail) : ''));
-    clearArchiveView();
+    loadArchive();
 }
 
 function uploadReadyFiles(input){
@@ -2176,7 +2182,7 @@ function uploadReadyFiles(input){
             } catch (e) { fail++; }
         }
         setArchiveMsg('✅ ' + ok + ' فایل ذخیره شد' + (fail ? (' — ❌ ' + fail + ' فایل ذخیره نشد') : ''));
-        clearArchiveView();
+        loadArchive();
     })();
 }
 
@@ -2253,7 +2259,7 @@ async function assignSelectedArchive(){
 // پاک کردن نمایش صفحه (فقط همین صفحه؛ بایگانی روی سرور دست‌نخورده می‌ماند)
 function clearArchiveView(){
     document.getElementById('archiveGrid').innerHTML = '';
-    setArchiveMsg('✅ ثبت شد. برای دیدن بایگانی «نمایش بایگانی» را بزنید.');
+    setArchiveMsg('');
 }
 
 // پنهان کردن یک تقدیرنامه از این بخش (شیت و درایو دست‌نخورده می‌مانند)
@@ -2301,11 +2307,19 @@ function generate() {
         return;
     }
     
+    const isAblagh = document.getElementById('docTypeAblagh').checked;
+    const ablaghRole = document.getElementById('ablaghRole').value.trim();
     let finalTitle, finalSubject, desc;
     let fullTitle = '';
     let certificateTitle = 'گواهی فعالیت حرفه‌ای'; // عنوان پیش‌فرض
     
-    if (isAppreciation) {
+    if (isAblagh) {
+        certificateTitle = 'ابلاغ';
+        if (!ablaghRole) {
+            alert('لطفاً سمت / مسئولیت ابلاغ را وارد کنید.');
+            return;
+        }
+    } else if (isAppreciation) {
         certificateTitle = 'تقدیرنامه';
         finalTitle = 'تقدیرنامه';
         // متن تقدیرنامه از textarea گرفته می‌شود
@@ -2381,7 +2395,18 @@ function generate() {
         
         let bodyContent = '';
         
-        if (isAppreciation) {
+        if (isAblagh) {
+            const honorific = detectGender(person.name) === 'female' ? 'سرکار خانم' : 'جناب آقای';
+            const code = person.code || '—';
+            const template = document.getElementById('ablaghText').value.trim() ||
+                'با سلام و احترام\nنظر به تعهد، تجربه و شایستگی شما، به موجب این ابلاغ از تاریخ {تاریخ} در سال تحصیلی {سال} به عنوان «{سمت}» دبستان شهید نیاسری ۱ منصوب می‌شوید.\nامید است با اتکال به خداوند متعال و همکاری سایر همکاران، در انجام وظایف محوله موفق و مؤید باشید.';
+            const values = { 'نام': person.name, 'سمت': ablaghRole, 'کد': code, 'سال': yearSpan, 'تاریخ': date };
+            const text = template.replace(/\{(نام|سمت|کد|سال|تاریخ)\}/g, (m, k) => values[k]).replace(/\n/g, '<br>');
+            bodyContent = `
+                <p style="text-align:right; margin-bottom:12px;"><b style="font-size:${nameSize}; color:#764ba2;">${honorific} ${person.name}</b><br>کد پرسنلی: <b>${code}</b></p>
+                <p style="text-align:justify; direction:rtl;">${text}</p>
+            `;
+        } else if (isAppreciation) {
             // تشخیص جنسیت
             let gender = detectGender(person.name);
             let title = gender === 'female' ? 'سرکار خانم' : 'جناب آقای';
@@ -2440,7 +2465,7 @@ function generate() {
         let printOnReady = document.getElementById('printOnReadyPaper').checked;
         let selectedBg = printOnReady ? null : getSelectedBackground(isAppreciation ? 'appreciation' : 'certificate');
         html += `
-        <div class="print-page ${paperClass}" style="font-family: ${selectedFont}; line-height: ${lineHeight}; ${selectedBg ? 'background: url(' + selectedBg + ') center center / cover no-repeat;' : ''} ${printOnReady ? 'background: white !important; box-shadow: 0 10px 30px rgba(0,0,0,0.2);' : ''}">
+        <div data-staff="${cb.value}" class="print-page ${paperClass}" style="font-family: ${selectedFont}; line-height: ${lineHeight}; ${selectedBg ? 'background: url(' + selectedBg + ') center center / cover no-repeat;' : ''} ${printOnReady ? 'background: white !important; box-shadow: 0 10px 30px rgba(0,0,0,0.2);' : ''}">
             ${(selectedBg || printOnReady) ? '' : '<div class="certificate-border"></div><div class="certificate-corner corner-tl"></div><div class="certificate-corner corner-tr"></div><div class="certificate-corner corner-bl"></div><div class="certificate-corner corner-br"></div>'}
             <div class="certificate-content">
                 ${document.getElementById("showLogo").checked ? `
@@ -2487,6 +2512,8 @@ function resetForm() {
         document.getElementById("customSubject").value = "";
         document.getElementById("certificateExtraText").value = "";
         document.getElementById("appreciationText").value = "";
+        document.getElementById("ablaghRole").value = "";
+        document.getElementById("ablaghText").value = "";
         document.getElementById("output").innerHTML = "";
         document.getElementById("subjectSection").style.display = "none";
         document.getElementById("customSubjectSection").style.display = "none";
